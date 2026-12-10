@@ -71,8 +71,8 @@ import MySQLDriver from "@b9g/zen/mysql";
 
 | Feature | SQLite | PostgreSQL | MySQL |
 |---------|--------|------------|-------|
-| Date type | TEXT | TIMESTAMPTZ | DATETIME |
-| Date default | CURRENT_TIMESTAMP | NOW() | CURRENT_TIMESTAMP |
+| Date type | TEXT | TIMESTAMPTZ | DATETIME(3) |
+| Date default | CURRENT_TIMESTAMP | NOW() | CURRENT_TIMESTAMP(3) |
 | Boolean | INTEGER | BOOLEAN | BOOLEAN |
 | JSON | TEXT | JSONB | TEXT |
 | Quoting | `"double"` | `"double"` | `` `backtick` `` |
@@ -86,7 +86,7 @@ import MySQLDriver from "@b9g/zen/mysql";
 | `z.number()` | REAL | DOUBLE PRECISION | REAL |
 | `z.number().int()` | INTEGER | INTEGER | INTEGER |
 | `z.boolean()` | INTEGER | BOOLEAN | BOOLEAN |
-| `z.date()` | TEXT | TIMESTAMPTZ | DATETIME |
+| `z.date()` | TEXT | TIMESTAMPTZ | DATETIME(3) |
 | `z.enum([...])` | TEXT | TEXT | TEXT |
 | `z.object({...})` | TEXT | JSONB | TEXT |
 | `z.array(...)` | TEXT | JSONB | TEXT |

@@ -156,7 +156,9 @@ function mapZodToSQL(
 		if (dialect === "postgresql") {
 			sqlType = "TIMESTAMPTZ";
 		} else if (dialect === "mysql") {
-			sqlType = "DATETIME";
+			// DATETIME alone stores whole seconds and rounds off the
+			// milliseconds a JS Date carries.
+			sqlType = "DATETIME(3)";
 		} else {
 			sqlType = "TEXT";
 		}
@@ -168,7 +170,8 @@ function mapZodToSQL(
 			} else if (dialect === "postgresql") {
 				sqlDefault = "NOW()";
 			} else {
-				sqlDefault = "CURRENT_TIMESTAMP";
+				// MySQL requires the default's precision to match the column's.
+				sqlDefault = "CURRENT_TIMESTAMP(3)";
 			}
 		}
 	} else if (core instanceof z.ZodEnum) {

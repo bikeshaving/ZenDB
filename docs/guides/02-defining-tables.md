@@ -52,7 +52,7 @@ extendZod(z);
 | `.string().max(n)` | `VARCHAR(n)` in DDL (if n ≤ 255) |
 | `.string().uuid()` | Used by `.db.auto()` to generate UUIDs |
 | `.number().int()` | `INTEGER` column type |
-| `.date()` | `TIMESTAMPTZ` / `DATETIME` / `TEXT` depending on dialect |
+| `.date()` | `TIMESTAMPTZ` / `DATETIME(3)` / `TEXT` depending on dialect |
 | `.object()` / `.array()` | Stored as JSON, auto-encoded/decoded |
 | `.default()` | **Throws** — use `.db.inserted()` instead |
 

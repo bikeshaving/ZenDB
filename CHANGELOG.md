@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.8] - 2026-12-10
+## [Unreleased]
 
 ## [0.1.8] - 2026-12-10
 
@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   better-sqlite3 has no prebuilt binaries for current Node releases and
   falls back to compiling from source at install. The new driver shares
   its code with `@b9g/zen/sqlite`, which is unchanged for its users.
+
+### Fixed
+
+- **MySQL date columns keep milliseconds.** `ensureTable()` created
+  `z.date()` columns as `DATETIME`, which stores whole seconds, so MySQL
+  rounded off the milliseconds of every date written. New columns are
+  `DATETIME(3)`, with `CURRENT_TIMESTAMP(3)` defaults. Existing columns are
+  unchanged; to keep milliseconds in them, run
+  `ALTER TABLE … MODIFY … DATETIME(3)` yourself.
 
 ## [0.1.7] - 2026-10-02
 
