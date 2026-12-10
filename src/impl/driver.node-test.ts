@@ -47,6 +47,19 @@ try {
 	// better-sqlite3 not installed
 }
 
+// SQLite built into Node (22.13 and later)
+try {
+	const {default: NodeDriver} = await import("../node.js");
+	dialects.push({
+		name: "node:sqlite",
+		url: SQLITE_URL,
+		available: true,
+		createDriver: async () => new NodeDriver(SQLITE_URL),
+	});
+} catch {
+	// node:sqlite not available in this Node
+}
+
 // PostgreSQL
 try {
 	const {default: PostgresDriver} = await import("../postgres.js");

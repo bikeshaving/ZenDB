@@ -9,7 +9,8 @@ Define Zod tables. Write raw SQL. Get typed objects.
 ```bash
 npm install @b9g/zen zod
 
-# In Node, install a driver (choose one):
+# In Node 22.13 or later, SQLite needs nothing more: @b9g/zen/node uses
+# Node's built-in node:sqlite. Otherwise install a driver (choose one):
 npm install better-sqlite3  # for SQLite
 npm install postgres        # for PostgreSQL
 npm install mysql2          # for MySQL
@@ -21,6 +22,7 @@ bun install @b9g/zen zod
 ```typescript
 import {Database} from "@b9g/zen";
 import BunDriver from "@b9g/zen/bun";
+import NodeDriver from "@b9g/zen/node";
 import SQLiteDriver from "@b9g/zen/sqlite";
 import PostgresDriver from "@b9g/zen/postgres";
 import MySQLDriver from "@b9g/zen/mysql";
@@ -28,6 +30,7 @@ import MySQLDriver from "@b9g/zen/mysql";
 // Each driver implements the `Driver` interface
 // and is a separate module in the package
 
+const nodeDriver = new NodeDriver("file:app.db");
 const sqliteDriver = new SQLiteDriver("file:app.db");
 const postgresDriver = new PostgresDriver("postgresql://localhost/mydb");
 const mySQLDriver = new MySQLDriver("mysql://localhost/mydb");
@@ -1172,6 +1175,9 @@ await db.explain`SELECT * FROM ${Users}`; // Returns query execution plan
 ```typescript
 // Bun (built-in, auto-detects dialect)
 import BunDriver from "@b9g/zen/bun";
+
+// Node.js SQLite, built in (node:sqlite, Node 22.13 or later)
+import NodeDriver from "@b9g/zen/node";
 
 // Node.js SQLite (better-sqlite3)
 import SQLiteDriver from "@b9g/zen/sqlite";

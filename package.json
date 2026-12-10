@@ -16,6 +16,10 @@
       "types": "./dist/sqlite.d.ts",
       "import": "./dist/sqlite.js"
     },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
     "./postgres": {
       "types": "./dist/postgres.d.ts",
       "import": "./dist/postgres.js"
@@ -47,6 +51,10 @@
     "./sqlite.js": {
       "types": "./dist/sqlite.d.ts",
       "import": "./dist/sqlite.js"
+    },
+    "./node.js": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
     },
     "./zen": {
       "types": "./dist/zen.d.ts",
