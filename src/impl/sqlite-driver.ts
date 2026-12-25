@@ -62,18 +62,35 @@ function isBusyError(error: unknown): boolean {
 	);
 }
 
+const WAL_TRIES = 5;
+const WAL_RETRY_DELAY = 10;
+
 /**
- * Switch to WAL mode for better concurrency, unless the file is busy.
- * SQLite can refuse this switch at once, without waiting for busy_timeout,
- * when another connection is writing, as when several workers open a new file.
+ * Switch to WAL mode for better concurrency, unless the file stays busy.
+ * SQLite can refuse this switch at once, whatever busy_timeout is, when
+ * another connection is writing, as when several workers open a new file. So
+ * it gets a few quick tries, which block the thread for about 50ms at most.
  * The mode is stored in the file, so whichever connection succeeds sets it for
  * all of them, and everything works without it, so a busy file is no error.
  */
 function enableWAL(db: SQLiteConnection): void {
-	try {
-		db.exec("PRAGMA journal_mode = WAL");
-	} catch (error) {
-		if (!isBusyError(error)) throw error;
+	// Each try fails at once rather than waiting; better-sqlite3 defaults to 5s
+	db.exec("PRAGMA busy_timeout = 0");
+	for (let tries = 1; ; tries++) {
+		try {
+			db.exec("PRAGMA journal_mode = WAL");
+			return;
+		} catch (error) {
+			if (!isBusyError(error)) throw error;
+			if (tries === WAL_TRIES) return;
+			// The constructor is synchronous, so sleep without yielding
+			Atomics.wait(
+				new Int32Array(new SharedArrayBuffer(4)),
+				0,
+				0,
+				WAL_RETRY_DELAY,
+			);
+		}
 	}
 }
 
@@ -125,10 +142,10 @@ export class SQLiteDriverBase implements Driver {
 	constructor(db: SQLiteConnection) {
 		this.#db = db;
 
-		// Before any statement that needs a lock
-		this.#db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT}`);
-
 		enableWAL(this.#db);
+
+		// Every later statement waits for a lock instead of failing at once
+		this.#db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT}`);
 
 		// Enable foreign key constraints
 		this.#db.exec("PRAGMA foreign_keys = ON");
