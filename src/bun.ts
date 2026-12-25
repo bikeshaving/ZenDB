@@ -26,6 +26,12 @@ import {
 } from "./impl/sql.js";
 
 /**
+ * How long a statement waits for another connection's lock, in milliseconds.
+ * SQLite's own default is 0, which fails at once with "database is locked".
+ */
+const SQLITE_BUSY_TIMEOUT = 5000;
+
+/**
  * Detect SQL dialect from URL.
  */
 function detectDialect(url: string): SQLDialect {
@@ -98,7 +104,7 @@ export default class BunDriver implements Driver {
 	readonly supportsReturning: boolean;
 	#dialect: SQLDialect;
 	#sql: SQL;
-	#sqliteInitialized: boolean = false;
+	#sqliteInit: Promise<void> | undefined;
 
 	constructor(url: string, options?: Record<string, unknown>) {
 		this.#dialect = detectDialect(url);
@@ -108,14 +114,24 @@ export default class BunDriver implements Driver {
 	}
 
 	/**
-	 * Ensure SQLite connection has foreign keys enabled.
-	 * Called lazily on first query to avoid async constructor.
+	 * Ensure the SQLite connection has its busy timeout and foreign keys set.
+	 * Called lazily on first query to avoid async constructor. Concurrent first
+	 * queries share one promise, so none runs before both are set.
 	 */
-	async #ensureSqliteInit(): Promise<void> {
-		if (this.#dialect !== "sqlite" || this.#sqliteInitialized) {
-			return;
+	#ensureSqliteInit(): Promise<void> {
+		if (this.#dialect !== "sqlite") {
+			return Promise.resolve();
 		}
-		this.#sqliteInitialized = true;
+		this.#sqliteInit ??= this.#initSqlite().catch((error) => {
+			this.#sqliteInit = undefined;
+			throw error;
+		});
+		return this.#sqliteInit;
+	}
+
+	async #initSqlite(): Promise<void> {
+		// Before any statement that needs a lock
+		await this.#sql.unsafe(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT}`, []);
 		// Enable foreign key enforcement for referential integrity
 		await this.#sql.unsafe("PRAGMA foreign_keys = ON", []);
 	}
