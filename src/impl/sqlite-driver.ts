@@ -22,6 +22,7 @@ import {
 	renderDDL,
 	quoteIdent as quoteIdentDialect,
 	resolveSQLBuiltin,
+	SQLITE_BUSY_TIMEOUT,
 } from "./sql.js";
 
 /** A prepared statement, as better-sqlite3 and node:sqlite both have it. */
@@ -48,7 +49,37 @@ export function sqlitePath(url: string): string {
 const SQLITE_CONSTRAINT = 19;
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
+const SQLITE_BUSY = 5;
+
 const DIALECT = "sqlite" as const;
+
+function isBusyError(error: unknown): boolean {
+	const {code, errcode} = (error ?? {}) as {code?: unknown; errcode?: unknown};
+	return (
+		// Extended result codes keep the primary code in the low byte.
+		(typeof errcode === "number" && (errcode & 0xff) === SQLITE_BUSY) ||
+		(typeof code === "string" && code.startsWith("SQLITE_BUSY"))
+	);
+}
+
+/**
+ * Switch to WAL mode, retrying while another connection holds the lock.
+ * SQLite can fail this switch at once, without waiting for busy_timeout, when
+ * another connection is writing, as when several workers open a new file.
+ */
+function enableWAL(db: SQLiteConnection): void {
+	const deadline = Date.now() + SQLITE_BUSY_TIMEOUT;
+	for (;;) {
+		try {
+			db.exec("PRAGMA journal_mode = WAL");
+			return;
+		} catch (error) {
+			if (!isBusyError(error) || Date.now() >= deadline) throw error;
+			// The constructor is synchronous, so sleep without yielding.
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+		}
+	}
+}
 
 /**
  * Quote an identifier using SQLite double quotes.
@@ -98,8 +129,11 @@ export class SQLiteDriverBase implements Driver {
 	constructor(db: SQLiteConnection) {
 		this.#db = db;
 
+		// Before any statement that needs a lock
+		this.#db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT}`);
+
 		// Enable WAL mode for better concurrency
-		this.#db.exec("PRAGMA journal_mode = WAL");
+		enableWAL(this.#db);
 
 		// Enable foreign key constraints
 		this.#db.exec("PRAGMA foreign_keys = ON");

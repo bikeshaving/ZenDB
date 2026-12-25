@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Several workers can open the same SQLite file at once.** With
+  `@b9g/zen/node` and `@b9g/zen/bun`, all but one usually failed at startup
+  with "database is locked", because SQLite does not wait for a lock unless
+  told to. Every SQLite driver now waits up to 5 seconds, and the Node drivers
+  also retry the switch to WAL mode, which can fail without waiting.
+
 ## [0.1.8] - 2026-12-10
 
 ### Added
