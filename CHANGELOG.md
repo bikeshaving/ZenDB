@@ -15,6 +15,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to. Every SQLite driver now waits up to 5 seconds. The Node drivers also no
   longer fail when the file is too busy to switch to WAL mode; the connection
   that holds it, or a later one, makes the switch.
+- **Every driver reports constraint violations as `ConstraintViolationError`.**
+  Not-null, check and primary key violations, and foreign key violations with
+  `@b9g/zen/node` and `@b9g/zen/sqlite`, could surface as the database's own
+  error instead.
+- **PostgreSQL recognizes the constraints it created.** `ensureTable()` and
+  `ensureConstraints()` could miss an existing compound foreign key, or a
+  unique constraint that `ensureConstraints()` had added.
+- **`ensureConstraints()` allows repeated NULLs** in a column it makes unique,
+  as the databases do.
+- A partial unique index no longer counts as a unique constraint, and
+  `@b9g/zen/bun` refuses to `ensureTable()` a view, as the other drivers do.
+
+### Changed
+
+- **Every driver checks and adds compound foreign keys.** Only `@b9g/zen/bun`
+  did, so with the other drivers `ensureTable()` can now throw a
+  `SchemaDriftError` for a table that lacks one. `ensureConstraints()` adds it,
+  except on SQLite, which needs a manual migration.
+- The wording of `SchemaDriftError`, `ConstraintPreflightError` and
+  `EnsureError`, and their `drift`, `constraint` and `query` fields, are now
+  the same for every driver.
 
 ## [0.1.8] - 2026-12-10
 
