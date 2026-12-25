@@ -63,21 +63,17 @@ function isBusyError(error: unknown): boolean {
 }
 
 /**
- * Switch to WAL mode, retrying while another connection holds the lock.
- * SQLite can fail this switch at once, without waiting for busy_timeout, when
- * another connection is writing, as when several workers open a new file.
+ * Switch to WAL mode for better concurrency, unless the file is busy.
+ * SQLite can refuse this switch at once, without waiting for busy_timeout,
+ * when another connection is writing, as when several workers open a new file.
+ * The mode is stored in the file, so whichever connection succeeds sets it for
+ * all of them, and everything works without it, so a busy file is no error.
  */
 function enableWAL(db: SQLiteConnection): void {
-	const deadline = Date.now() + SQLITE_BUSY_TIMEOUT;
-	for (;;) {
-		try {
-			db.exec("PRAGMA journal_mode = WAL");
-			return;
-		} catch (error) {
-			if (!isBusyError(error) || Date.now() >= deadline) throw error;
-			// The constructor is synchronous, so sleep without yielding.
-			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
-		}
+	try {
+		db.exec("PRAGMA journal_mode = WAL");
+	} catch (error) {
+		if (!isBusyError(error)) throw error;
 	}
 }
 
@@ -132,7 +128,6 @@ export class SQLiteDriverBase implements Driver {
 		// Before any statement that needs a lock
 		this.#db.exec(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT}`);
 
-		// Enable WAL mode for better concurrency
 		enableWAL(this.#db);
 
 		// Enable foreign key constraints
