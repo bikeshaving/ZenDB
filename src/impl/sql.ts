@@ -17,12 +17,6 @@ import {isSQLBuiltin, resolveSQLBuiltin} from "./builtins.js";
 
 export type SQLDialect = "sqlite" | "postgresql" | "mysql";
 
-/**
- * How long a statement waits for another connection's lock, in milliseconds.
- * SQLite's own default is 0, which fails at once with "database is locked".
- */
-export const SQLITE_BUSY_TIMEOUT = 5000;
-
 // ============================================================================
 // Core Helpers
 // ============================================================================

@@ -22,9 +22,14 @@ import {
 	quoteIdent,
 	resolveSQLBuiltin,
 	placeholder,
-	SQLITE_BUSY_TIMEOUT,
 	type SQLDialect,
 } from "./impl/sql.js";
+
+/**
+ * How long a statement waits for another connection's lock, in milliseconds.
+ * SQLite's own default is 0, which fails at once with "database is locked".
+ */
+const SQLITE_BUSY_TIMEOUT = 5000;
 
 /**
  * Detect SQL dialect from URL.

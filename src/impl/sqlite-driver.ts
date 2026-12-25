@@ -22,7 +22,6 @@ import {
 	renderDDL,
 	quoteIdent as quoteIdentDialect,
 	resolveSQLBuiltin,
-	SQLITE_BUSY_TIMEOUT,
 } from "./sql.js";
 
 /** A prepared statement, as better-sqlite3 and node:sqlite both have it. */
@@ -50,6 +49,12 @@ const SQLITE_CONSTRAINT = 19;
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 const SQLITE_BUSY = 5;
+
+/**
+ * How long a statement waits for another connection's lock, in milliseconds.
+ * SQLite's own default is 0, which fails at once with "database is locked".
+ */
+const SQLITE_BUSY_TIMEOUT = 5000;
 
 const DIALECT = "sqlite" as const;
 
