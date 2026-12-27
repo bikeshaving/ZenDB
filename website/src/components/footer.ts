@@ -35,6 +35,15 @@ export function Footer() {
 			>
 				MIT Licensed ${"·"} Define Zod tables. Write raw SQL. Get typed objects.
 			</p>
+			<p
+				class=${css`
+					margin: 0.5em 0 0;
+					color: var(--text-color);
+					opacity: 0.7;
+				`}
+			>
+				A <a href="https://bikeshaving.org">Bike Shaving</a> project
+			</p>
 		</footer>
 	`;
 }
