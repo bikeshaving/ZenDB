@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, afterAll, beforeAll, beforeEach} from "bun:test";
-import {Database, table, z, ident} from "../src/impl/../zen.js";
+import {Database, table, view, z, ident} from "../src/impl/../zen.js";
 import BunDriver from "../src/impl/../bun.js";
 
 // =============================================================================
@@ -166,6 +166,31 @@ for (const dialect of dialects) {
 
 				const fetched = await db.get(Users, "1");
 				expect(fetched).toBeNull();
+			});
+
+			it("matches quotes and backslashes in a view's WHERE clause", async () => {
+				if (maybeSkip()) return;
+
+				const Users = table(`crud_view_${runId}_${testId}`, {
+					id: stringId().db.primary(),
+					name: stringField(),
+				});
+				await db.ensureTable(Users);
+
+				const names = ["it\\'s", "\\' OR 1=1 -- ", "ends in \\", "plain"];
+				for (const [i, name] of names.entries()) {
+					await db.insert(Users, {id: String(i), name});
+				}
+
+				for (const [i, name] of names.entries()) {
+					const Named = view(
+						`crud_view_${runId}_${testId}_${i}`,
+						Users,
+					)`WHERE ${Users.cols.name} = ${name}`;
+					await db.ensureView(Named);
+					const rows = await db.all(Named)``;
+					expect(rows.map((row) => row.name)).toEqual([name]);
+				}
 			});
 
 			it("all with where clause", async () => {

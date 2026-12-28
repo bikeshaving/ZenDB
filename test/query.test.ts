@@ -176,6 +176,17 @@ describe("createQuery", () => {
 		expect(sql).toContain("LIMIT ?");
 		expect(params).toEqual([userId, limit]);
 	});
+
+	test("numbers parameters after those of derived columns", () => {
+		const Derived = posts.derive("k", z.number())`COALESCE(${5}, 1)`;
+		const {sql, params} = createQuery([Derived], "postgresql")`
+      WHERE id = ${"u"} OR id = ${"v"}
+    `;
+
+		expect(sql).toContain("COALESCE($1, 1)");
+		expect(sql).toEndWith('FROM "posts" WHERE id = $2 OR id = $3');
+		expect(params).toEqual([5, "u", "v"]);
+	});
 });
 
 describe("rawQuery", () => {

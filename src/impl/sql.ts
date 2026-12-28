@@ -33,6 +33,17 @@ export function quoteIdent(name: string, dialect: SQLDialect): string {
 }
 
 /**
+ * Quote a string literal based on dialect.
+ *
+ * MySQL also treats backslash as an escape character, so an unescaped one could
+ * swallow the closing quote. SQLite and PostgreSQL take backslashes literally.
+ */
+export function quoteLiteral(value: string, dialect: SQLDialect): string {
+	const escaped = dialect === "mysql" ? value.replace(/\\/g, "\\\\") : value;
+	return `'${escaped.replace(/'/g, "''")}'`;
+}
+
+/**
  * Get placeholder syntax based on dialect.
  * PostgreSQL uses $1, $2, etc. MySQL/SQLite use ?.
  */
@@ -125,14 +136,13 @@ function inlineLiteral(value: unknown, dialect: SQLDialect): string {
 		return String(value);
 	}
 	if (typeof value === "string") {
-		// Escape single quotes by doubling them
-		return `'${value.replace(/'/g, "''")}'`;
+		return quoteLiteral(value, dialect);
 	}
 	if (value instanceof Date) {
-		return `'${value.toISOString()}'`;
+		return quoteLiteral(value.toISOString(), dialect);
 	}
 	// Fallback: stringify and escape
-	return `'${String(value).replace(/'/g, "''")}'`;
+	return quoteLiteral(String(value), dialect);
 }
 
 // ============================================================================
