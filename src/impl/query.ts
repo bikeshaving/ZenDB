@@ -317,18 +317,19 @@ export function createQuery(
 	dialect: SQLDialect = "sqlite",
 ): (strings: TemplateStringsArray, ...values: unknown[]) => ParsedQuery {
 	return (strings: TemplateStringsArray, ...values: unknown[]) => {
-		const {sql: userClauses, params: userParams} = parseTemplate(
-			strings,
-			values,
+		// Render the SELECT and the user's clauses together, so that placeholders
+		// are numbered after those of derived expressions in the SELECT.
+		const select = buildQueryTemplate(tables);
+		const user = expandTemplate(strings, values);
+		const merged = [...select.strings];
+		merged[merged.length - 1] += ` ${user.strings[0].trimStart()}`;
+		merged.push(...user.strings.slice(1));
+		const {sql, params} = renderSQL(
+			makeTemplate(merged),
+			[...select.values, ...user.values],
 			dialect,
 		);
-		const {sql, params: selectParams} = buildQuery(
-			tables,
-			userClauses,
-			dialect,
-		);
-		// Derived expression params come first (they're in the SELECT), then user params
-		return {sql, params: [...selectParams, ...userParams]};
+		return {sql: sql.trim(), params};
 	};
 }
 
@@ -441,10 +442,20 @@ export function getPrimaryKeyValue(
 }
 
 /**
+ * Prefix shared by the keys of one table's entities.
+ *
+ * A ":" in the table name is written as ".", which table names cannot contain,
+ * so the first ":" always ends the prefix and no two tables share one.
+ */
+function entityKeyPrefix(tableName: string): string {
+	return `${tableName.replace(/:/g, ".")}:`;
+}
+
+/**
  * Create entity key for the entity map.
  */
 export function entityKey(tableName: string, primaryKey: string): string {
-	return `${tableName}:${primaryKey}`;
+	return entityKeyPrefix(tableName) + primaryKey;
 }
 
 // ============================================================================
@@ -471,7 +482,7 @@ export function buildEntityMap(
 			if (!data) continue;
 
 			const pk = getPrimaryKeyValue(data, table);
-			if (!pk) continue;
+			if (pk === null) continue;
 
 			const key = entityKey(table.name, pk);
 
@@ -513,7 +524,7 @@ export function resolveReferences(
 		const refs = table.references();
 		if (refs.length === 0) continue;
 
-		const prefix = `${table.name}:`;
+		const prefix = entityKeyPrefix(table.name);
 
 		for (const [key, entity] of entities) {
 			if (!key.startsWith(prefix)) continue;
@@ -548,10 +559,10 @@ export function resolveReferences(
 		for (const ref of refs) {
 			if (!ref.reverseAs) continue;
 
-			const indexKey = `${table.name}:${ref.fieldName}`;
+			const indexKey = entityKey(table.name, ref.fieldName);
 			const fkIndex = new Map<string, any[]>();
 
-			const prefix = `${table.name}:`;
+			const prefix = entityKeyPrefix(table.name);
 			for (const [key, entity] of entities) {
 				if (!key.startsWith(prefix)) continue;
 
@@ -578,11 +589,11 @@ export function resolveReferences(
 		for (const ref of refs) {
 			if (!ref.reverseAs) continue;
 
-			const indexKey = `${table.name}:${ref.fieldName}`;
+			const indexKey = entityKey(table.name, ref.fieldName);
 			const fkIndex = reverseIndex.get(indexKey);
 			if (!fkIndex) continue;
 
-			const targetPrefix = `${ref.table.name}:`;
+			const targetPrefix = entityKeyPrefix(ref.table.name);
 			for (const [key, entity] of entities) {
 				if (!key.startsWith(targetPrefix)) continue;
 
@@ -615,7 +626,7 @@ export function applyDerivedProperties(
 		const derive = table.meta.derive;
 		if (!derive) continue;
 
-		const prefix = `${table.name}:`;
+		const prefix = entityKeyPrefix(table.name);
 
 		for (const [key, entity] of entities) {
 			if (!key.startsWith(prefix)) continue;
@@ -651,7 +662,7 @@ export function extractMainEntities<T>(
 		if (!data) continue;
 
 		const pk = getPrimaryKeyValue(data, mainTable);
-		if (!pk) continue;
+		if (pk === null) continue;
 
 		const key = entityKey(mainTable.name, pk);
 

@@ -15,6 +15,7 @@ import {
 	createTemplate,
 	type SQLTemplate,
 } from "./template.js";
+import {quoteLiteral} from "./sql.js";
 
 export type SQLDialect = "sqlite" | "postgresql" | "mysql";
 
@@ -103,14 +104,14 @@ function mapZodToSQL(
 		if (hasDefault && defaultValue !== undefined) {
 			// For explicit types, just stringify the default
 			if (typeof defaultValue === "string") {
-				sqlDefault = `'${defaultValue.replace(/'/g, "''")}'`;
+				sqlDefault = quoteLiteral(defaultValue, dialect);
 			} else if (
 				typeof defaultValue === "number" ||
 				typeof defaultValue === "boolean"
 			) {
 				sqlDefault = String(defaultValue);
 			} else {
-				sqlDefault = `'${JSON.stringify(defaultValue).replace(/'/g, "''")}'`;
+				sqlDefault = quoteLiteral(JSON.stringify(defaultValue), dialect);
 			}
 		}
 		return {sqlType, defaultValue: sqlDefault};
@@ -128,7 +129,7 @@ function mapZodToSQL(
 		}
 
 		if (hasDefault && defaultValue !== undefined) {
-			sqlDefault = `'${String(defaultValue).replace(/'/g, "''")}'`;
+			sqlDefault = quoteLiteral(String(defaultValue), dialect);
 		}
 	} else if (core instanceof z.ZodNumber) {
 		// Use public isInt property
@@ -177,7 +178,7 @@ function mapZodToSQL(
 	} else if (core instanceof z.ZodEnum) {
 		sqlType = "TEXT";
 		if (hasDefault && defaultValue !== undefined) {
-			sqlDefault = `'${String(defaultValue).replace(/'/g, "''")}'`;
+			sqlDefault = quoteLiteral(String(defaultValue), dialect);
 		}
 	} else if (core instanceof z.ZodArray || core instanceof z.ZodObject) {
 		// Objects and arrays: JSONB in PostgreSQL, TEXT elsewhere
@@ -187,7 +188,7 @@ function mapZodToSQL(
 			sqlType = "TEXT";
 		}
 		if (hasDefault && defaultValue !== undefined) {
-			sqlDefault = `'${JSON.stringify(defaultValue).replace(/'/g, "''")}'`;
+			sqlDefault = quoteLiteral(JSON.stringify(defaultValue), dialect);
 		}
 	} else if (isForeignZodSchema(core)) {
 		// Every instanceof check above failed, yet this *is* a Zod schema — it just
@@ -204,7 +205,7 @@ function mapZodToSQL(
 		// Fallback for genuinely unhandled (but ours) Zod types, e.g. ZodUnion.
 		sqlType = "TEXT";
 		if (hasDefault && defaultValue !== undefined) {
-			sqlDefault = `'${String(defaultValue).replace(/'/g, "''")}'`;
+			sqlDefault = quoteLiteral(String(defaultValue), dialect);
 		}
 	}
 

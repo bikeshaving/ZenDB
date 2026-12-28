@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to. Every SQLite driver now waits up to 5 seconds. The Node drivers also no
   longer fail when the file is too busy to switch to WAL mode; the connection
   that holds it, or a later one, makes the switch.
+- **Backslashes in a view's `WHERE` values are escaped on MySQL.** A string
+  containing `\'` could end early, so that the rest of it ran as SQL.
+- Rows whose primary key is an empty string are no longer dropped from results.
+- Rows no longer go missing when one table's name is another's followed by a
+  colon, as with `a` and `a:b`.
+- `createQuery()` numbers PostgreSQL parameters correctly when a derived column
+  has parameters too.
 
 ## [0.1.8] - 2026-12-10
 
