@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Backslashes in a view's `WHERE` values are escaped on MySQL.** A string
+  containing `\'` could end early, so that the rest of it ran as SQL.
 - **Several workers can open the same SQLite file at once.** With
   `@b9g/zen/node` and `@b9g/zen/bun`, some could fail at startup with
   "database is locked", because SQLite does not wait for a lock unless told
@@ -26,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as the databases do.
 - A partial unique index no longer counts as a unique constraint, and
   `@b9g/zen/bun` refuses to `ensureTable()` a view, as the other drivers do.
+- Rows whose primary key is an empty string are no longer dropped from results.
+- Rows no longer go missing when one table's name is another's followed by a
+  colon, as with `a` and `a:b`.
+- `createQuery()` numbers PostgreSQL parameters correctly when a derived column
+  has parameters too.
 
 ### Changed
 

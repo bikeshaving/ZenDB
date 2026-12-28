@@ -198,7 +198,8 @@ function Hero() {
 					}
 				`}>Get Started</a>
 				<a href="/guides/api-reference/">API Reference</a>
-				<a href="https://github.com/bikeshaving/zen">GitHub</a>
+				<a href="https://github.com/bikeshaving/ZenDB">GitHub</a>
+				<a href="https://github.com/bikeshaving/ZenDB">${"★"} Star on GitHub</a>
 			</nav>
 			<div class=${css`
 				width: 100%;

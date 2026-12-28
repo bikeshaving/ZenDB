@@ -1728,3 +1728,59 @@ describe("enumerability and serialization", () => {
 		expect(descriptors?.enumerable).toBe(false);
 	});
 });
+
+describe("unusual primary keys and table names", () => {
+	test("keeps rows whose primary key is an empty string", () => {
+		const Users = table("users", {
+			id: z.string().db.primary(),
+			name: z.string(),
+		});
+		const Posts = table("posts", {
+			id: z.string().db.primary(),
+			authorId: z.string().db.references(Users, "author"),
+		});
+
+		expect(
+			normalize(
+				[
+					{"users.id": "", "users.name": "a"},
+					{"users.id": "b", "users.name": "b"},
+				],
+				[Users],
+			),
+		).toEqual([
+			{id: "", name: "a"},
+			{id: "b", name: "b"},
+		] as any);
+
+		const [post] = normalize<any>(
+			[
+				{
+					"posts.id": "p",
+					"posts.authorId": "",
+					"users.id": "",
+					"users.name": "a",
+				},
+			],
+			[Posts, Users],
+		);
+		expect(post.author).toEqual({id: "", name: "a"});
+	});
+
+	test("keeps tables apart when a name contains a colon", () => {
+		const A = table(
+			"a",
+			{id: z.string().db.primary()},
+			{derive: {fromA: () => true}},
+		);
+		const B = table("a:b", {id: z.string().db.primary(), n: z.string()});
+		const row = {"a.id": "b:1", "a:b.id": "1", "a:b.n": "right"};
+
+		const [a] = normalize<any>([row], [A, B]);
+		const [b] = normalize<any>([row], [B, A]);
+		expect(a).toEqual({id: "b:1"});
+		expect(b).toEqual({id: "1", n: "right"});
+		expect(a.fromA).toBe(true);
+		expect("fromA" in b).toBe(false);
+	});
+});

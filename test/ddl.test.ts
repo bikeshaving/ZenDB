@@ -1,9 +1,10 @@
 import {test, expect, describe} from "bun:test";
 import {z} from "zod";
-import {table, extendZod} from "../src/impl/table.js";
+import {table, view, extendZod} from "../src/impl/table.js";
 import {
 	generateDDL,
 	generateColumnDDL,
+	generateViewDDL,
 	type SQLDialect,
 } from "../src/impl/ddl.js";
 import {renderDDL} from "../src/impl/sql.js";
@@ -716,5 +717,69 @@ describe("DDL generation", () => {
 			const sql = renderDDL(template[0], template.slice(1), "sqlite");
 			expect(sql).toContain("TEXT");
 		});
+	});
+});
+
+describe("string literals", () => {
+	const users = table("users", {
+		id: z.string().db.primary(),
+		name: z.string(),
+	});
+
+	function viewDDL(name: string, dialect: SQLDialect): string {
+		const named = view(
+			"named_users",
+			users,
+		)`WHERE ${users.cols.name} = ${name}`;
+		const template = generateViewDDL(named, {dialect});
+		return renderDDL(template[0], template.slice(1), dialect);
+	}
+
+	test("escapes backslashes in a view's WHERE clause on MySQL", () => {
+		expect(viewDDL("it\\'s", "mysql")).toContain(String.raw`= 'it\\''s'`);
+		expect(viewDDL("\\' OR 1=1 -- ", "mysql")).toContain(
+			String.raw`= '\\'' OR 1=1 -- '`,
+		);
+		expect(viewDDL("ends in \\", "mysql")).toContain(
+			String.raw`= 'ends in \\'`,
+		);
+	});
+
+	test("leaves backslashes alone on SQLite and PostgreSQL", () => {
+		for (const dialect of ["sqlite", "postgresql"] as const) {
+			expect(viewDDL("it\\'s", dialect)).toContain(String.raw`= 'it\''s'`);
+		}
+	});
+
+	test("escapes backslashes in column defaults on MySQL", () => {
+		const value = "a\\'b";
+		const defaults: [string, z.ZodType, Record<string, any>][] = [
+			["string", z.string().default(value), {}],
+			["explicit type", z.string().default(value), {columnType: "CHAR(9)"}],
+			["enum", z.enum([value, "x"]).default(value), {}],
+			["union", z.union([z.string(), z.number()]).default(value), {}],
+		];
+		for (const [, type, meta] of defaults) {
+			for (const [dialect, literal] of [
+				["mysql", String.raw`DEFAULT 'a\\''b'`],
+				["sqlite", String.raw`DEFAULT 'a\''b'`],
+				["postgresql", String.raw`DEFAULT 'a\''b'`],
+			] as const) {
+				const template = generateColumnDDL("c", type, meta, dialect);
+				expect(renderDDL(template[0], template.slice(1), dialect)).toContain(
+					literal,
+				);
+			}
+		}
+	});
+
+	test("escapes backslashes in JSON column defaults on MySQL", () => {
+		const type = z.object({a: z.string()}).default({a: '"'});
+		for (const meta of [{}, {columnType: "JSON"}]) {
+			const template = generateColumnDDL("c", type, meta, "mysql");
+			expect(renderDDL(template[0], template.slice(1), "mysql")).toContain(
+				String.raw`DEFAULT '{"a":"\\""}'`,
+			);
+		}
 	});
 });
